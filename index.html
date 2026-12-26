@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Satisfying Physics Live • 6 Simulations</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #050508;
+    overflow: hidden;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    color: #e0e0ff;
+    touch-action: none;
+  }
+  #menu {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, #0a0a18 0%, #020208 70%);
+    z-index: 10;
+  }
+  #menu h1 {
+    font-size: clamp(1.4rem, 4vw, 2.2rem);
+    font-weight: 300;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: #a0a0ff;
+    margin-bottom: 0.4rem;
+    text-shadow: 0 0 20px #6060ff88;
+  }
+  #menu .sub {
+    font-size: 0.85rem;
+    color: #6060a0;
+    margin-bottom: 2.5rem;
+    letter-spacing: 0.08em;
+  }
+  .circle-wrap {
+    position: relative;
+    width: min(78vw, 420px);
+    height: min(78vw, 420px);
+  }
+  .neon-ring {
+    position: absolute; inset: 0;
+    border-radius: 50%;
+    border: 2px solid #4040ff44;
+    box-shadow:
+      0 0 30px #3030ff33,
+      inset 0 0 40px #2020ff22;
+    animation: pulse 4s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 30px #3030ff33, inset 0 0 40px #2020ff22; }
+    50% { box-shadow: 0 0 50px #5050ff55, inset 0 0 60px #3030ff33; }
+  }
+  .game-btn {
+    position: absolute;
+    width: 72px; height: 72px;
+    border-radius: 50%;
+    background: #0c0c1c;
+    border: 2px solid #5050ff;
+    color: #c0c0ff;
+    font-size: 0.72rem;
+    font-weight: 500;
+    text-align: center;
+    cursor: pointer;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 2px;
+    transition: all 0.25s;
+    box-shadow: 0 0 18px #3030ff55;
+    user-select: none;
+  }
+  .game-btn:hover, .game-btn:active {
+    background: #1a1a3a;
+    border-color: #9090ff;
+    box-shadow: 0 0 30px #6060ffaa;
+    transform: scale(1.12);
+    color: #fff;
+  }
+  .game-btn span { font-size: 1.35rem; line-height: 1; }
+  .game-btn small { font-size: 0.62rem; opacity: 0.85; letter-spacing: 0.02em; }
+
+  #game-container {
+    position: absolute; inset: 0;
+    display: none;
+    background: #000;
+  }
+  #game-container.active { display: block; }
+  canvas {
+    display: block;
+    width: 100%; height: 100%;
+  }
+
+  #controls {
+    position: absolute;
+    top: 16px; right: 16px;
+    display: flex; gap: 10px;
+    z-index: 20;
+    opacity: 1;
+    transition: opacity 0.4s;
+  }
+  #controls.hidden { opacity: 0; pointer-events: none; }
+  .ctrl-btn {
+    width: 48px; height: 48px;
+    border-radius: 12px;
+    background: #12122aee;
+    border: 1px solid #5050ff88;
+    color: #c0c0ff;
+    font-size: 1.2rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(8px);
+    transition: all 0.2s;
+  }
+  .ctrl-btn:hover { background: #1e1e4a; border-color: #8080ff; }
+
+  #back-btn {
+    position: absolute;
+    top: 16px; left: 16px;
+    z-index: 20;
+    padding: 10px 16px;
+    border-radius: 10px;
+    background: #12122aee;
+    border: 1px solid #5050ff88;
+    color: #a0a0ff;
+    font-size: 0.85rem;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    opacity: 1;
+    transition: opacity 0.4s;
+  }
+  #back-btn.hidden { opacity: 0; pointer-events: none; }
+
+  #disclaimer {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 36px;
+    background: linear-gradient(transparent, #000000cc);
+    overflow: hidden;
+    z-index: 15;
+    pointer-events: none;
+  }
+  #disclaimer .track {
+    white-space: nowrap;
+    position: absolute;
+    left: 100%;
+    top: 8px;
+    font-size: 0.78rem;
+    color: #7070a0;
+    animation: scroll 55s linear infinite;
+  }
+  @keyframes scroll {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-100%); }
+  }
+
+  #info {
+    position: absolute;
+    bottom: 42px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.7rem;
+    color: #505080;
+    z-index: 15;
+    pointer-events: none;
+    opacity: 0.7;
+  }
+</style>
+</head>
+<body>
+
+<!-- ========== MENU ========== -->
+<div id="menu">
+  <h1>Satisfying Physics</h1>
+  <div class="sub">Tap a simulation • Auto-starts • Live ready</div>
+  <div class="circle-wrap" id="circle">
+    <div class="neon-ring"></div>
+  </div>
+</div>
+
+<!-- ========== GAME ========== -->
+<div id="game-container">
+  <canvas id="c"></canvas>
+  <button id="back-btn">← Menu</button>
+  <div id="controls">
+    <button class="ctrl-btn" id="pause-btn" title="Space">⏸</button>
+    <button class="ctrl-btn" id="fs-btn" title="F">⛶</button>
+  </div>
+  <div id="info">Space = Pause · F = Fullscreen · Mouse shows controls</div>
+  <div id="disclaimer">
+    <div class="track">
+      Free fan-made physics simulations for entertainment · Inspired by satisfying light &amp; ball sims · Not affiliated with any channel · Leave a comment on your YouTube live · Sound on for best experience · Auto-runs continuously · Enjoy the chaos ·
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  AUDIO ENGINE (simple satisfying clicks / tones)
+// ============================================================
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let actx = null;
+function ensureAudio() {
+  if (!actx) actx = new AudioCtx();
+  if (actx.state === 'suspended') actx.resume();
+}
+function playTone(freq, dur = 0.08, type = 'sine', vol = 0.12) {
+  if (!actx) return;
+  const o = actx.createOscillator();
+  const g = actx.createGain();
+  o.type = type;
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+  o.connect(g); g.connect(actx.destination);
+  o.start(); o.stop(actx.currentTime + dur);
+}
+function bounceSound(strength = 1) {
+  playTone(180 + Math.random()*80, 0.06, 'triangle', 0.07 * strength);
+}
+function rayHitSound() {
+  playTone(420 + Math.random()*200, 0.04, 'sine', 0.05);
+}
+function splitSound() {
+  playTone(600 + Math.random()*150, 0.05, 'square', 0.04);
+}
+
+// ============================================================
+//  GLOBAL STATE
+// ============================================================
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, dpr;
+let currentSim = null;
+let running = true;
+let hideTimer = null;
+let mouseActive = false;
+
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', () => { resize(); if (currentSim) currentSim.onResize && currentSim.onResize(); });
+resize();
+
+// ============================================================
+//  CONTROLS UI
+// ============================================================
+const controls = document.getElementById('controls');
+const backBtn = document.getElementById('back-btn');
+const pauseBtn = document.getElementById('pause-btn');
+const fsBtn = document.getElementById('fs-btn');
+
+function showControls() {
+  controls.classList.remove('hidden');
+  backBtn.classList.remove('hidden');
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => {
+    if (!mouseActive) {
+      controls.classList.add('hidden');
+      backBtn.classList.add('hidden');
+    }
+  }, 5000);
+}
+function onMouseMove() {
+  mouseActive = true;
+  showControls();
+  clearTimeout(window._mouseT);
+  window._mouseT = setTimeout(() => { mouseActive = false; }, 2000);
+}
+window.addEventListener('mousemove', onMouseMove);
+window.addEventListener('touchstart', onMouseMove);
+
+pauseBtn.addEventListener('click', togglePause);
+fsBtn.addEventListener('click', toggleFS);
+backBtn.addEventListener('click', goMenu);
+
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+  if (e.key === 'f' || e.key === 'F') toggleFS();
+  if (e.key === 'Escape') goMenu();
+});
+
+function togglePause() {
+  running = !running;
+  pauseBtn.textContent = running ? '⏸' : '▶';
+  showControls();
+}
+function toggleFS() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(()=>{});
+  } else {
+    document.exitFullscreen();
+  }
+  showControls();
+}
+function goMenu() {
+  if (currentSim && currentSim.stop) currentSim.stop();
+  currentSim = null;
+  running = true;
+  pauseBtn.textContent = '⏸';
+  document.getElementById('game-container').classList.remove('active');
+  document.getElementById('menu').style.display = 'flex';
+  controls.classList.remove('hidden');
+  backBtn.classList.remove('hidden');
+}
+
+// ============================================================
+//  6 SIMULATIONS
+// ============================================================
+
+// ---------- 1. HEXAGON LIGHT RAYS ----------
+function createHexagonRays() {
+  const rays = [];
+  const maxRays = 4096;
+  let wallAlpha = 1;
+  let phase = 0; // 0=growing, 1=full glow
+  let lastSplit = 0;
+  const cx = () => W/2, cy = () => H/2;
+  const R = () => Math.min(W,H)*0.38;
+
+  // 6 parabolic-ish walls approximated as line segments for reflection
+  function getWalls() {
+    const r = R(), cX = cx(), cY = cy();
+    const pts = [];
+    for (let i=0;i<6;i++){
+      const a = Math.PI/6 + i*Math.PI/3;
+      pts.push({x: cX + r*Math.cos(a), y: cY + r*Math.sin(a)});
+    }
+    const walls = [];
+    for (let i=0;i<6;i++){
+      walls.push({a: pts[i], b: pts[(i+1)%6]});
+    }
+    return walls;
+  }
+
+  // start with one ray from center
+  rays.push({
+    x: cx(), y: cy(),
+    vx: 2.2, vy: 0.4,
+    life: 1, born: 0
+  });
+
+  function reflect(vx,vy, nx,ny) {
+    const dot = vx*nx + vy*ny;
+    return {vx: vx - 2*dot*nx, vy: vy - 2*dot*ny};
+  }
+
+  function step(dt) {
+    if (!running) return;
+    const walls = getWalls();
+    const speed = 3.1;
+    const newRays = [];
+
+    for (let r of rays) {
+      r.x += r.vx * speed;
+      r.y += r.vy * speed;
+
+      // wall collision
+      for (let w of walls) {
+        const dx = w.b.x - w.a.x, dy = w.b.y - w.a.y;
+        const len = Math.hypot(dx,dy);
+        const nx = -dy/len, ny = dx/len; // outward-ish
+        // point-line distance
+        const t = ((r.x-w.a.x)*dx + (r.y-w.a.y)*dy)/(len*len);
+        if (t < 0 || t > 1) continue;
+        const px = w.a.x + t*dx, py = w.a.y + t*dy;
+        const dist = Math.hypot(r.x-px, r.y-py);
+        if (dist < 4) {
+          // push out
+          r.x = px + nx*5; r.y = py + ny*5;
+          const ref = reflect(r.vx, r.vy, nx, ny);
+          r.vx = ref.vx; r.vy = ref.vy;
+          rayHitSound();
+          // occasional split when many rays
+          if (rays.length < maxRays && Math.random() < 0.012) {
+            const ang = Math.atan2(r.vy,r.vx) + (Math.random()-0.5)*0.4;
+            newRays.push({
+              x: r.x, y: r.y,
+              vx: Math.cos(ang), vy: Math.sin(ang),
+              life: 1
+            });
+            splitSound();
+          }
+        }
+      }
+    }
+    rays.push(...newRays);
+    if (rays.length > maxRays) rays.splice(0, rays.length - maxRays);
+
+    // soft glow phase after enough rays
+    if (rays.length > 800) phase = 1;
+  }
+
+  function draw() {
+    // trail fade
+    ctx.fillStyle = 'rgba(0,0,4,0.18)';
+    ctx.fillRect(0,0,W,H);
+
+    // hexagon outline
+    const walls = getWalls();
+    ctx.beginPath();
+    walls.forEach((w,i)=>{
+      if (i===0) ctx.moveTo(w.a.x,w.a.y);
+      ctx.lineTo(w.b.x,w.b.y);
+    });
+    ctx.closePath();
+    ctx.strokeStyle = `rgba(120,140,255,${0.35 + 0.25*Math.sin(Date.now()/800)})`;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.shadowBlur = 18;
+    ctx.shadowColor = '#6080ff';
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // rays
+    ctx.lineWidth = 1.2;
+    for (let r of rays) {
+      const hue = (Math.atan2(r.vy,r.vx)*180/Math.PI + 360) % 360;
+      ctx.strokeStyle = `hsla(${hue},90%,65%,0.7)`;
+      ctx.beginPath();
+      ctx.moveTo(r.x, r.y);
+      ctx.lineTo(r.x - r.vx*14, r.y - r.vy*14);
+      ctx.stroke();
+    }
+
+    // center glow
+    const g = ctx.createRadialGradient(cx(),cy(),0,cx(),cy(),40);
+    g.addColorStop(0, 'rgba(180,200,255,0.35)');
+    g.addColorStop(1, 'transparent');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx(),cy(),40,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  return { step, draw, stop(){} };
+}
+
+// ---------- 2. COLORFUL BOUNCING BALLS ----------
+function createBouncingBalls() {
+  const balls = [];
+  const N = 55;
+  for (let i=0;i<N;i++){
+    const r = 8 + Math.random()*18;
+    balls.push({
+      x: Math.random()*W*0.8 + W*0.1,
+      y: Math.random()*H*0.5 + 20,
+      vx: (Math.random()-0.5)*6,
+      vy: Math.random()*2,
+      r,
+      hue: Math.random()*360,
+      mass: r*r
+    });
+  }
+  const grav = 0.18, bounce = 0.92, friction = 0.995;
+
+  function step() {
+    if (!running) return;
+    for (let b of balls) {
+      b.vy += grav;
+      b.vx *= friction;
+      b.vy *= friction;
+      b.x += b.vx;
+      b.y += b.vy;
+
+      // walls
+      if (b.x - b.r < 0) { b.x = b.r; b.vx = -b.vx * bounce; bounceSound(0.7); }
+      if (b.x + b.r > W) { b.x = W - b.r; b.vx = -b.vx * bounce; bounceSound(0.7); }
+      if (b.y - b.r < 0) { b.y = b.r; b.vy = -b.vy * bounce; }
+      if (b.y + b.r > H) { b.y = H - b.r; b.vy = -b.vy * bounce; bounceSound(Math.min(1, Math.abs(b.vy)/8)); }
+    }
+    // simple ball-ball
+    for (let i=0;i<balls.length;i++){
+      for (let j=i+1;j<balls.length;j++){
+        const a = balls[i], b = balls[j];
+        const dx = b.x-a.x, dy = b.y-a.y;
+        const dist = Math.hypot(dx,dy);
+        const minD = a.r + b.r;
+        if (dist < minD && dist > 0) {
+          const nx = dx/dist, ny = dy/dist;
+          const overlap = minD - dist;
+          a.x -= nx*overlap*0.5; a.y -= ny*overlap*0.5;
+          b.x += nx*overlap*0.5; b.y += ny*overlap*0.5;
+          const dvx = a.vx - b.vx, dvy = a.vy - b.vy;
+          const imp = 2 * (dvx*nx + dvy*ny) / (a.mass + b.mass);
+          a.vx -= imp * b.mass * nx;
+          a.vy -= imp * b.mass * ny;
+          b.vx += imp * a.mass * nx;
+          b.vy += imp * a.mass * ny;
+          if (Math.random()<0.3) bounceSound(0.4);
+        }
+      }
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = 'rgba(2,2,8,0.25)';
+    ctx.fillRect(0,0,W,H);
+    for (let b of balls) {
+      const g = ctx.createRadialGradient(b.x-b.r*0.3,b.y-b.r*0.3,0,b.x,b.y,b.r);
+      g.addColorStop(0, `hsla(${b.hue},90%,75%,0.95)`);
+      g.addColorStop(1, `hsla(${b.hue},80%,40%,0.8)`);
+      ctx.beginPath();
+      ctx.arc(b.x,b.y,b.r,0,Math.PI*2);
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.shadowBlur = 12;
+      ctx.shadowColor = `hsla(${b.hue},100%,60%,0.6)`;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+  return { step, draw, stop(){} };
+}
+
+// ---------- 3. PARTICLE CHAOS (gravity + attractors) ----------
+function createParticleChaos() {
+  const parts = [];
+  const N = 180;
+  for (let i=0;i<N;i++){
+    parts.push({
+      x: Math.random()*W, y: Math.random()*H,
+      vx: (Math.random()-0.5)*4, vy: (Math.random()-0.5)*4,
+      hue: Math.random()*360, r: 2 + Math.random()*3
+    });
+  }
+  let attractors = [
+    {x: W*0.3, y: H*0.4, s: 0.4},
+    {x: W*0.7, y: H*0.6, s: -0.35}
+  ];
+
+  function step() {
+    if (!running) return;
+    // slowly move attractors
+    attractors[0].x = W*0.5 + Math.cos(Date.now()/3000)*W*0.25;
+    attractors[0].y = H*0.5 + Math.sin(Date.now()/4000)*H*0.2;
+    attractors[1].x = W*0.5 + Math.sin(Date.now()/3500)*W*0.3;
+    attractors[1].y = H*0.5 + Math.cos(Date.now()/2800)*H*0.25;
+
+    for (let p of parts) {
+      for (let a of attractors) {
+        const dx = a.x - p.x, dy = a.y - p.y;
+        const d2 = dx*dx + dy*dy + 80;
+        const f = a.s * 180 / d2;
+        p.vx += dx * f * 0.02;
+        p.vy += dy * f * 0.02;
+      }
+      p.vx *= 0.992; p.vy *= 0.992;
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0 || p.x > W) p.vx *= -0.9;
+      if (p.y < 0 || p.y > H) p.vy *= -0.9;
+      p.x = Math.max(0, Math.min(W, p.x));
+      p.y = Math.max(0, Math.min(H, p.y));
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = 'rgba(0,0,6,0.15)';
+    ctx.fillRect(0,0,W,H);
+    // attractors
+    for (let a of attractors) {
+      const g = ctx.createRadialGradient(a.x,a.y,0,a.x,a.y,60);
+      g.addColorStop(0, a.s>0 ? 'rgba(100,180,255,0.25)' : 'rgba(255,100,150,0.2)');
+      g.addColorStop(1, 'transparent');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(a.x,a.y,60,0,Math.PI*2); ctx.fill();
+    }
+    for (let p of parts) {
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle = `hsla(${p.hue},85%,65%,0.85)`;
+      ctx.fill();
+    }
+  }
+  return { step, draw, stop(){} };
+}
+
+// ---------- 4. SPINNING HEXAGON + BALLS ----------
+function createSpinningHex() {
+  let angle = 0;
+  const balls = [];
+  for (let i=0;i<12;i++){
+    balls.push({
+      x: W/2 + (Math.random()-0.5)*40,
+      y: H/2 + (Math.random()-0.5)*40,
+      vx: (Math.random()-0.5)*3,
+      vy: (Math.random()-0.5)*3,
+      r: 10 + Math.random()*8,
+      hue: i*30
+    });
+  }
+  const grav = 0.22, rest = 0.85;
+
+  function getHexVerts(ang, rad) {
+    const v = [];
+    for (let i=0;i<6;i++){
+      const a = ang + i*Math.PI/3;
+      v.push({x: W/2 + rad*Math.cos(a), y: H/2 + rad*Math.sin(a)});
+    }
+    return v;
+  }
+
+  function step() {
+    if (!running) return;
+    angle += 0.008;
+    const rad = Math.min(W,H)*0.36;
+    const verts = getHexVerts(angle, rad);
+
+    for (let b of balls) {
+      b.vy += grav;
+      b.x += b.vx; b.y += b.vy;
+
+      // collide with each edge
+      for (let i=0;i<6;i++){
+        const a = verts[i], c = verts[(i+1)%6];
+        const dx = c.x-a.x, dy = c.y-a.y;
+        const len = Math.hypot(dx,dy);
+        const nx = -dy/len, ny = dx/len;
+        const t = Math.max(0, Math.min(1, ((b.x-a.x)*dx+(b.y-a.y)*dy)/(len*len)));
+        const px = a.x+t*dx, py = a.y+t*dy;
+        const dist = Math.hypot(b.x-px, b.y-py);
+        if (dist < b.r) {
+          b.x = px + nx*(b.r+1);
+          b.y = py + ny*(b.r+1);
+          const vdot = b.vx*nx + b.vy*ny;
+          if (vdot < 0) {
+            b.vx -= (1+rest)*vdot*nx;
+            b.vy -= (1+rest)*vdot*ny;
+            bounceSound(0.6);
+          }
+        }
+      }
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = 'rgba(3,2,10,0.22)';
+    ctx.fillRect(0,0,W,H);
+    const rad = Math.min(W,H)*0.36;
+    const verts = getHexVerts(angle, rad);
+    ctx.beginPath();
+    verts.forEach((v,i)=>{ if(i===0) ctx.moveTo(v.x,v.y); else ctx.lineTo(v.x,v.y); });
+    ctx.closePath();
+    ctx.strokeStyle = '#7090ff';
+    ctx.lineWidth = 3;
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = '#4060ff';
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    for (let b of balls) {
+      ctx.beginPath();
+      ctx.arc(b.x,b.y,b.r,0,Math.PI*2);
+      ctx.fillStyle = `hsla(${b.hue},90%,60%,0.9)`;
+      ctx.fill();
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = `hsla(${b.hue},100%,50%,0.7)`;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+  return { step, draw, stop(){} };
+}
+
+// ---------- 5. LIGHT RAY BURST (radial) ----------
+function createRayBurst() {
+  const rays = [];
+  const max = 600;
+  let t = 0;
+  function spawn() {
+    const n = 3 + Math.floor(Math.random()*4);
+    for (let i=0;i<n;i++){
+      const ang = Math.random()*Math.PI*2;
+      rays.push({
+        x: W/2, y: H/2,
+        vx: Math.cos(ang)* (2+Math.random()*2),
+        vy: Math.sin(ang)* (2+Math.random()*2),
+        life: 1 + Math.random()*0.5,
+        hue: (ang*180/Math.PI + t*20) % 360
+      });
+    }
+  }
+  spawn();
+
+  function step() {
+    if (!running) return;
+    t += 0.016;
+    if (Math.random() < 0.08) spawn();
+    for (let i=rays.length-1;i>=0;i--){
+      const r = rays[i];
+      r.x += r.vx; r.y += r.vy;
+      r.life -= 0.004;
+      // bounce walls
+      if (r.x<0||r.x>W){ r.vx*=-1; rayHitSound(); }
+      if (r.y<0||r.y>H){ r.vy*=-1; rayHitSound(); }
+      if (r.life <= 0) rays.splice(i,1);
+    }
+    if (rays.length > max) rays.splice(0, rays.length-max);
+  }
+
+  function draw() {
+    ctx.fillStyle = 'rgba(0,0,5,0.12)';
+    ctx.fillRect(0,0,W,H);
+    ctx.lineWidth = 1.5;
+    for (let r of rays) {
+      ctx.strokeStyle = `hsla(${r.hue},90%,65%,${Math.min(1,r.life)})`;
+      ctx.beginPath();
+      ctx.moveTo(r.x, r.y);
+      ctx.lineTo(r.x - r.vx*12, r.y - r.vy*12);
+      ctx.stroke();
+    }
+    // center
+    const g = ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,50);
+    g.addColorStop(0,'rgba(200,220,255,0.4)');
+    g.addColorStop(1,'transparent');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(W/2,H/2,50,0,Math.PI*2); ctx.fill();
+  }
+  return { step, draw, stop(){} };
+}
+
+// ---------- 6. CHAOS BOX (many balls + slow gravity flip) ----------
+function createChaosBox() {
+  const balls = [];
+  const N = 70;
+  for (let i=0;i<N;i++){
+    balls.push({
+      x: 30 + Math.random()*(W-60),
+      y: 30 + Math.random()*(H-60),
+      vx: (Math.random()-0.5)*5,
+      vy: (Math.random()-0.5)*5,
+      r: 6 + Math.random()*12,
+      hue: Math.random()*360
+    });
+  }
+  let gx = 0, gy = 0.15;
+  let flipT = 0;
+
+  function step() {
+    if (!running) return;
+    flipT += 0.016;
+    // gravity direction slowly rotates
+    gx = Math.sin(flipT*0.15)*0.12;
+    gy = Math.cos(flipT*0.15)*0.18;
+
+    for (let b of balls) {
+      b.vx += gx; b.vy += gy;
+      b.vx *= 0.998; b.vy *= 0.998;
+      b.x += b.vx; b.y += b.vy;
+      if (b.x < b.r) { b.x = b.r; b.vx *= -0.9; bounceSound(0.5); }
+      if (b.x > W-b.r) { b.x = W-b.r; b.vx *= -0.9; bounceSound(0.5); }
+      if (b.y < b.r) { b.y = b.r; b.vy *= -0.9; bounceSound(0.5); }
+      if (b.y > H-b.r) { b.y = H-b.r; b.vy *= -0.9; bounceSound(0.5); }
+    }
+    // light collisions
+    for (let i=0;i<balls.length;i++){
+      for (let j=i+1;j<balls.length;j++){
+        const a=balls[i], b=balls[j];
+        const dx=b.x-a.x, dy=b.y-a.y, d=Math.hypot(dx,dy);
+        const min=a.r+b.r;
+        if (d<min && d>0.1){
+          const nx=dx/d, ny=dy/d, o=(min-d)*0.5;
+          a.x-=nx*o; a.y-=ny*o; b.x+=nx*o; b.y+=ny*o;
+          const dv= (a.vx-b.vx)*nx + (a.vy-b.vy)*ny;
+          a.vx-=dv*nx; a.vy-=dv*ny; b.vx+=dv*nx; b.vy+=dv*ny;
+        }
+      }
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = 'rgba(4,2,12,0.2)';
+    ctx.fillRect(0,0,W,H);
+    // soft border
+    ctx.strokeStyle = '#303060';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4,4,W-8,H-8);
+
+    for (let b of balls) {
+      ctx.beginPath();
+      ctx.arc(b.x,b.y,b.r,0,Math.PI*2);
+      ctx.fillStyle = `hsla(${b.hue},85%,60%,0.88)`;
+      ctx.fill();
+    }
+  }
+  return { step, draw, stop(){} };
+}
+
+// ============================================================
+//  REGISTRY + MENU
+// ============================================================
+const sims = [
+  { id: 0, name: 'Hex Rays', icon: '◈', make: createHexagonRays },
+  { id: 1, name: 'Balls', icon: '◉', make: createBouncingBalls },
+  { id: 2, name: 'Chaos', icon: '✦', make: createParticleChaos },
+  { id: 3, name: 'Spin Hex', icon: '⬡', make: createSpinningHex },
+  { id: 4, name: 'Burst', icon: '✸', make: createRayBurst },
+  { id: 5, name: 'Gravity', icon: '◎', make: createChaosBox }
+];
+
+function buildMenu() {
+  const circle = document.getElementById('circle');
+  const R = Math.min(window.innerWidth, window.innerHeight) * 0.32;
+  const cx = circle.offsetWidth / 2;
+  const cy = circle.offsetHeight / 2;
+  sims.forEach((s, i) => {
+    const ang = -Math.PI/2 + i * (Math.PI*2 / 6);
+    const x = cx + R * Math.cos(ang) - 36;
+    const y = cy + R * Math.sin(ang) - 36;
+    const btn = document.createElement('button');
+    btn.className = 'game-btn';
+    btn.style.left = x + 'px';
+    btn.style.top = y + 'px';
+    btn.innerHTML = `<span>${s.icon}</span><small>${s.name}</small>`;
+    btn.addEventListener('click', () => startSim(s));
+    circle.appendChild(btn);
+  });
+}
+buildMenu();
+window.addEventListener('resize', () => {
+  // rebuild positions only if menu visible
+  if (document.getElementById('menu').style.display !== 'none') {
+    const circle = document.getElementById('circle');
+    circle.querySelectorAll('.game-btn').forEach(b => b.remove());
+    buildMenu();
+  }
+});
+
+function startSim(s) {
+  ensureAudio();
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('game-container').classList.add('active');
+  resize();
+  currentSim = s.make();
+  running = true;
+  pauseBtn.textContent = '⏸';
+  showControls();
+  // force hide after 5s even if mouse was active
+  setTimeout(() => {
+    if (!mouseActive) {
+      controls.classList.add('hidden');
+      backBtn.classList.add('hidden');
+    }
+  }, 5000);
+}
+
+// ============================================================
+//  MAIN LOOP
+// ============================================================
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last)/1000);
+  last = now;
+  if (currentSim) {
+    currentSim.step(dt);
+    currentSim.draw();
+  }
+}
+requestAnimationFrame(loop);
+
+// keep alive long sessions
+setInterval(() => {}, 60000);
+</script>
+</body>
+</html>
